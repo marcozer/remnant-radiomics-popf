@@ -1,0 +1,514 @@
+# 5-rad pipeline: detailed description
+
+Code, radiomic features and results of the study *Preoperative Prediction of Postoperative Pancreatic Fistula After Distal
+Pancreatectomy Using a Sparse Radiomic Signature of the Pancreatic Remnant* (Department of HPB Surgery and Liver
+Transplantation and Department of Radiology, Beaujon Hospital, AP-HP, Clichy, France).
+
+**Question.** Do radiomic features of the future pancreatic remnant (head and isthmus) on preoperative portal venous CT
+predict a clinically relevant postoperative pancreatic fistula (CR-POPF, ISGPS 2016 grade B or C) after distal
+pancreatectomy?
+
+**Answer.** In this cohort, a signature of five radiomic features of the head-isthmus region, combined in an elastic-net
+logistic regression (5-rad), discriminated CR-POPF better than the D-FRS and the DISPAIR-FRS. The model needs external
+validation before any clinical use.
+
+## Main results
+
+251 patients operated on in 2019–2025, 50 CR-POPF (19.9%; grade B 43, grade C 7).
+
+| Estimate | AUC (95% CI) |
+|---|---|
+| 5-rad, study cohort | 0.782 (0.718–0.845) |
+| 5-rad, bootstrap .632+ (fixed signature, 2,000 samples) | 0.761 (0.678–0.816) |
+| Nested cross-validation (feature selection repeated in every training fold, five features per fold) | 0.745 (0.677–0.806) |
+| D-FRS, published preoperative equation | 0.530 (0.444–0.615) |
+| DISPAIR-FRS 2025, published equation | 0.536 (0.447–0.620) |
+
+95% CIs: patient bootstrap for the study-cohort AUC of 5-rad and of the published scores; 2.5th–97.5th percentiles of the
+2,000 bootstrap estimates for the .632+ AUC; patient bootstrap of the mean over repeats for the nested AUC.
+
+Calibration of 5-rad: intercept 0.00, slope 1.00 (study cohort); optimism-corrected slope 0.83 (95% CI 0.56–1.16).
+
+| Risk group (5-rad probability) | CR-POPF, study cohort | CR-POPF rate, left-out patients |
+|---|---|---|
+| Low, < 0.0985 (rule-out) | 1/83 (1.2%) | 3.1% (0.0–13.7) |
+| Intermediate, 0.0985 to < 0.4015 | 32/134 (23.9%) | 23.1% (15.0–31.4) |
+| High, ≥ 0.4015 (rule-in) | 17/34 | 47.1% (14.3–100.0) |
+
+Left-out patients: model refitted and thresholds re-chosen in each of 2,000 bootstrap samples, then applied to the patients
+left out of that sample (median and 95% interval over the samples; Supplementary Table 4). The thresholds are internal. They
+were assessed by nested bootstrap (section 11), not in an external cohort.
+
+## Pipeline
+
+![Figure 1](results/figures/Figure_1_Study_Cohort_and_Workflow.png)
+
+*Figure 1. Cohort and workflow.*
+
+### 1. Cohort and outcome
+
+271 patients had a distal pancreatectomy with an available CT (2019–2025). 20 patients were excluded:
+
+- Clinical (9): 3 Appleby procedures (distal pancreatectomy with celiac axis resection), 4 completion total pancreatectomies and 2 completion pancreatectomies.
+- Imaging (11): 3 arterial phase only, 3 slice thickness or spacing > 3 mm, 2 postoperative CT only, 1 extreme image noise, 1 stacked acquisition, 1 unenhanced CT only. In each case, the parenchyma could not be measured on the same footing as in the other patients.
+
+251 patients were analyzed. The outcome is CR-POPF, ISGPS 2016 grade B or C:
+
+- 107 had no fistula;
+- 94 had a biochemical leak;
+- 43 had grade B;
+- 7 had grade C.
+
+### 2. Region of interest: the future remnant
+
+TotalSegmentator v2 segmented the pancreas on the portal venous phase. Two abdominal radiologists reviewed every mask and
+delineated the head-isthmus region, the part of the gland left in place by a distal pancreatectomy. In one patient whose
+automatic pancreas mask was incomplete, the pancreas was segmented again with the full TotalSegmentator model and the region
+was taken on the head side of the transection plane. Median volume: 31.9 mL (IQR 26.1–40.8).
+
+The target is the remnant because a fistula after distal pancreatectomy comes from the stump. The body and tail are removed
+at the operation.
+
+### 3. Feature extraction
+
+PyRadiomics, settings in [`extraction/radiomics_params.yaml`](extraction/radiomics_params.yaml):
+
+- texture on native axial slices (2D), 1 mm in-plane B-spline resampling, slice spacing kept;
+- fixed bin width of 25 (HU on the original image), no intensity normalization;
+- seven feature classes (shape, first order, GLCM, GLRLM, GLSZM, GLDM, NGTDM);
+- image types: Original, Laplacian of Gaussian (σ 3, 5 and 7 mm), wavelet (Haar, 4 sub-bands).
+
+Mask preparation: largest connected component, then CT and mask cropped to the mask plus a 40 mm margin
+([`extraction/extract_features.py`](extraction/extract_features.py)).
+
+In-plane pixels measure 0.59–0.98 mm and slices 0.625–3 mm. 3D texture would mix neighbors at very different distances and
+need interpolation across slices; texture matrices computed slice by slice avoid both. Only the texture matrices are 2D:
+PyRadiomics applies the LoG filter in 3D (hence `3D` in the feature names).
+
+CT numbers are calibrated, so a fixed bin width keeps the same meaning in every patient. At 25 HU, the head-isthmus mask
+holds a median of 13 gray levels (IQR 12–15): enough for texture matrices without making them sparse.
+
+Check: `extract_features.py` with these settings reproduces `data/radiomics.csv` within a relative difference of
+7×10⁻¹³ in four patients, two for each type of mask (on the CT grid, or resampled onto it).
+
+### 4. Six image types excluded before any modeling (1,316 → 758 features)
+
+The analyzed image types (original, Laplacian of Gaussian and wavelet) were fixed in the extraction configuration before any
+analysis. All nine image types available in 2D were nevertheless extracted, 1,316 features, to check the six others on
+technical grounds, blind to the outcome.
+
+| Image type | Features | Decision | Reason | Check, 251 patients |
+|---|---|---|---|---|
+| Original | 107 (14 shape) | kept | calibrated HU | 13 gray levels in the mask (median) |
+| Laplacian of Gaussian, σ 3, 5, 7 mm | 279 | kept | spatial filter at a defined scale | |
+| Wavelet (Haar), 4 sub-bands | 372 | kept | spatial filter at a defined scale | |
+| Square | 93 | excluded | voxel-wise remapping scaled by the most extreme voxel of the image | 2 gray levels (median); 99.7% of mask voxels in one bin |
+| Exponential | 93 | excluded | as square | 1 gray level in 94% of patients (≤ 3 in 97%) |
+| Square root | 93 | excluded | voxel-wise remapping scaled by the most extreme voxel: a bin no longer spans a fixed HU interval | scaling value 216–3,936 HU, set by air (59%) or by bone or contrast (41%) outside the pancreas; the bin containing 100 HU spans 8.1–34.6 HU |
+| Logarithm | 93 | excluded | as square root | the bin containing 100 HU spans 5.2–67.5 HU |
+| Gradient magnitude | 93 | excluded | unsmoothed derivative without a defined spatial scale, largely redundant with the LoG and wavelet features | 6 gray levels (median); 77% of features with \|ρ\| > 0.80 against an analyzed feature |
+| Local binary patterns | 93 | excluded | categorical codes (0–9), not intensities | 3 features constant by construction |
+
+The four intensity transforms rescale each image by its most extreme voxel, which lies outside the pancreas: air in 59% of
+patients, bone or contrast in 41%. The same pancreatic tissue then falls in different bins from one patient to the next, and
+the fixed bin width loses its meaning. The gradient magnitude has no spatial scale and is largely redundant with the
+analyzed features. LBP codes are labels, not intensities.
+
+The checks are in [`results/image_type_checks/`](results/image_type_checks):
+
+- `intensity_checks.csv`: scaling value and gray levels per patient, computed from the CT images by `extraction/intensity_checks.py`.
+- `redundancy.csv`: largest |ρ| with an analyzed feature, from `analysis/02b_image_type_redundancy.py`.
+  43% of the 555 informative excluded features have |ρ| > 0.80 with an analyzed feature.
+
+### 5. Harmonization across scanners (ComBat)
+
+neuroCombat harmonizes the features by reconstruction-protocol batch:
+
+| Batch | Patients |
+|---|---|
+| GE standard (reference) | 166 |
+| GE thin | 27 |
+| Siemens soft/medium | 25 |
+| Philips | 11 |
+| Other | 22 |
+
+Shape features are not harmonized: they depend on the mask, not on intensities.
+
+- In every bootstrap refit and every outer cross-validation fold of sections 8 to 10, ComBat is fitted on the training rows and applied to the held-out rows. Held-out rows of a protocol absent from the training rows are left unharmonized.
+- The inner refits of section 11 reuse the outer harmonization.
+- Hyperparameter tuning inside a training sample uses the features harmonized for that sample.
+- The final model uses ComBat fitted on all patients.
+
+Texture depends on the vendor, reconstruction kernel and dose. The 251 CTs come from 28 scanner models of four vendors (GE,
+Siemens, Philips, Canon/Toshiba; Supplementary Table 1). ComBat removes the shift in location and scale between batches while
+keeping the variation between patients. The largest batch is the reference and keeps its own scale.
+
+### 6. Outcome-blind prefilter (758 → 84 features)
+
+On the harmonized training data ([`src/common.py`](src/common.py), `prefilter`):
+
+1. drop features missing in more than 30% of patients (none);
+2. drop features with an unstandardized variance ≤ 0.01 (758 → 506);
+3. take the pairs with Spearman |ρ| > 0.80 in order; when both members are still present, drop the one with the smaller variance (506 → 84).
+
+Features are never merged or averaged: each of the 84 candidates is an unmodified PyRadiomics feature (29 first-order, 6
+shape and 49 texture features; 9 from the original image, 30 LoG and 45 wavelet), and no two of them correlate above 0.80.
+
+Stabl counts how often each feature is selected. With near-duplicates, the selections are shared between twins and both
+rank low; removing twins first leaves one representative per signal. The filter never sees the outcome. In the nested
+cross-validation it is refitted in every training fold.
+
+### 7. Feature selection with Stabl (84 → 5 features)
+
+![Supplementary Figure 2](results/figures/Supplementary_Figure_2_Feature_Reduction_and_LASSO.png)
+
+*Supplementary Figure 2. A, feature reduction by family. B, LASSO coefficient paths of the 84 candidates (signature features highlighted).*
+
+Stabl (Hédou et al., *Nat Biotechnol* 2024) is stability selection against artificial decoys. In each run:
+
+- every real feature gets a randomly permuted copy (decoy), which competes with it in every fit;
+- an L1-penalized logistic regression (randomized LASSO, weakness 0.5, balanced class weights) is fitted on 1,000 class-balanced subsamples of 75% of the patients, over the automatic grid of penalties;
+- the stability of a feature is its largest selection frequency over the penalty grid.
+
+[`src/fast_stabl.py`](src/fast_stabl.py) is a compiled (numba) implementation. It takes the penalty grid, the decoys and the
+subsamples from the official Stabl code ([`src/stabl_official.py`](src/stabl_official.py)).
+
+Stabl was run 50 times on all patients, and the features were ranked by mean stability. The number of features was chosen by
+inner cross-validation on all patients ([`src/panel_size.py`](src/panel_size.py)): stratified 5-fold cross-validation
+repeated 10 times; in every inner training part, ComBat, the prefilter, Stabl (5 runs) and an elastic net on the k most
+stable features (k = 3 to 10; Optuna, 50 trials, patient-grouped 5-fold cross-validation repeated twice) are refitted, and the
+k with the highest pooled inner AUC is kept (the smallest on ties).
+
+| k | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| Inner cross-validated AUC | 0.654 | 0.684 | **0.717** | 0.702 | 0.712 | 0.712 | 0.703 | 0.702 |
+
+The signature is the five most stable features:
+
+| Feature | Mean stability |
+|---|---|
+| LoG 7 mm NGTDM busyness | 1.00 |
+| Wavelet HH first-order median | 1.00 |
+| Wavelet HL GLDM dependence variance | 1.00 |
+| LoG 5 mm first-order kurtosis | 1.00 |
+| Wavelet LH first-order mean | 0.99 |
+
+The next features ranked well below (wavelet HL GLCM maximal correlation coefficient 0.79, shape maximum 2D diameter (row)
+0.76). All five describe the parenchyma on filtered images (LoG or wavelet).
+
+With 50 events and correlated features, the LASSO picks different features from one sample to the next. Counting selections
+over 1,000 subsamples, with permuted copies competing in every fit, keeps the features that are selected consistently.
+
+The number of features comes from this inner cross-validation; Stabl's own data-driven threshold was not used.
+
+![Supplementary Figure 1](results/figures/Supplementary_Figure_1_Stabl_Selection.png)
+
+*Supplementary Figure 1. A, selection steps. B, mean stability over 50 Stabl runs. C, inner cross-validated AUC by number of
+features. D, number of the 100 nested training folds (section 9) selecting each signature feature and the most selected other
+feature.*
+
+### 8. Model: elastic-net logistic regression
+
+The model is an unweighted elastic-net logistic regression on the five z-scored features.
+
+- Hyperparameters: C (log-uniform, 10⁻³ to 10²) and l1_ratio (0 to 1).
+- Tuning: Optuna (TPE, 100 trials) on the mean AUC of a patient-grouped stratified 5-fold cross-validation repeated 10 times.
+- Five Optuna runs with seeds 7, 11, 13, 17 and 19; the seed also sets the cross-validation split. The run with the best cross-validated AUC is kept and refitted on all patients.
+- Final values: C = 22.4 and l1_ratio = 0.21.
+
+| Term (per SD of the feature) | Coefficient |
+|---|---|
+| Intercept | −1.708 |
+| LoG 5 mm first-order kurtosis | 0.540 |
+| LoG 7 mm NGTDM busyness | 0.798 |
+| Wavelet LH first-order mean | 0.491 |
+| Wavelet HL GLDM dependence variance | 0.488 |
+| Wavelet HH first-order median | −0.775 |
+
+Feature means and SDs for the z-scores are in [`results/tables/table2.csv`](results/tables/table2.csv). The fitted model
+is in [`results/final_model/model.json`](results/final_model/model.json).
+
+A penalized linear model gives an equation that can be written down and checked, and it tolerates the remaining correlation
+between features. The other families were tuned on fixed grids by 3-fold cross-validation in every bootstrap sample and
+evaluated on the same samples (bootstrap .632+, Figure 3A). They did not improve discrimination with five features and 50
+events:
+
+| Family | .632+ AUC (95% CI) |
+|---|---|
+| Elastic net (final) | 0.761 (0.678–0.816) |
+| L2 logistic regression | 0.760 (0.677–0.815) |
+| Random forest | 0.724 (0.582–0.829) |
+| XGBoost | 0.710 (0.549–0.820) |
+| LightGBM | 0.706 (0.556–0.831) |
+| SVM | 0.691 (0.510–0.808) |
+
+![Figure 3](results/figures/Figure_3_Model_Families_and_ROC.png)
+
+*Figure 3. A, bootstrap .632+ AUC of the model families on the signature. B, ROC curve of 5-rad in the study cohort and the
+.632+-corrected curve.*
+
+### 9. Internal validation
+
+**Bootstrap .632+, fixed signature** ([`analysis/06_bootstrap_validation.py`](analysis/06_bootstrap_validation.py)).
+
+2,000 class-stratified bootstrap samples. In each sample, ComBat, scaling and the full Optuna tuning are redone on the in-bag
+patients, with the five features fixed. The .632+ estimator (Efron and Tibshirani, 1997) weighs the in-bag AUC (mean 0.788)
+against the out-of-bag AUC (mean 0.753) and corrects for overfitting. The .632+ AUC was 0.761 (95% CI 0.678–0.816).
+
+This estimates the optimism of fitting the fixed signature. The optimism-corrected calibration slope (Harrell) is 0.83
+(95% CI 0.56–1.16).
+
+**Nested cross-validation of the whole pipeline** ([`analysis/09_nested_cv.py`](analysis/09_nested_cv.py)).
+
+These steps are redone inside each training fold:
+
+1. ComBat;
+2. the prefilter;
+3. Stabl (50 runs × 1,000 subsamples);
+4. the five most stable features;
+5. the elastic net tuned as the final model.
+
+The held-out fold is then predicted. Stratified 10-fold cross-validation repeated 10 times, 100 training folds: AUC 0.745
+(95% CI 0.677–0.806).
+
+The number of features is not re-chosen in the training folds: it stays at five, the value chosen once on all patients
+(section 7).
+
+This estimates the cost of choosing features on 50 events: the nested AUC (0.745) is lower than the .632+ AUC (0.761), which
+keeps the signature fixed. The estimators also differ.
+
+How often each signature feature was selected again across the 100 training folds (Supplementary Figure 1D):
+
+| Feature | Selected again |
+|---|---|
+| Wavelet HH first-order median | 100% |
+| Wavelet HL GLDM dependence variance | 99% |
+| LoG 7 mm NGTDM busyness | 98% |
+| LoG 5 mm first-order kurtosis | 98% |
+| Wavelet LH first-order mean | 98% |
+
+The whole signature was selected again in 94% of the training folds; no other feature was selected in more than 2.
+
+### 10. Comparison with published clinical scores
+
+![Figure 4](results/figures/Figure_4_Clinical_Score_Comparison.png)
+
+*Figure 4. A, ROC curves of 5-rad, the radioclinical models and the published scores in the study cohort. B, calibration in the
+study cohort.*
+
+Published equations, applied without refit ([`analysis/08_clinical_comparison.py`](analysis/08_clinical_comparison.py)):
+
+- the preoperative D-FRS (De Pastena, *Ann Surg* 2023): main pancreatic duct diameter and pancreatic neck thickness;
+- the 2025 DISPAIR-FRS (Bonsdorff, *Br J Surg* 2025): age with cubic spline terms, sex, duct diameter, neck thickness and transection site. Neck transection was assumed for every patient.
+
+Both measurements come from the preoperative CT:
+
+- neck thickness at the transection plane, neck only (uncinate process excluded);
+- main pancreatic duct diameter at the isthmus, in the plane of the neck-thickness measurement: full width at half contrast across the duct, or a manual caliper; each measurement was reviewed on the images. Ducts not resolved on CT (contrast-to-noise ratio < 4; 77 patients) were coded 1 mm, and the diameter of the operative report was used when the review was inconclusive (17 patients); `mpd_source` in `data/clinical.csv` gives the source of each value.
+
+| Model | AUC, study cohort (95% CI) | DeLong P vs 5-rad |
+|---|---|---|
+| 5-rad | 0.782 (0.718–0.845) | |
+| 5-rad + D-FRS | 0.779 (0.713–0.843) | .515 |
+| 5-rad + DISPAIR-FRS | 0.785 (0.717–0.847) | .808 |
+| rD-FRS (refitted) | 0.496 (0.409–0.585) | < .001 |
+| rDISPAIR-FRS (refitted) | 0.575 (0.491–0.661) | < .001 |
+| D-FRS (published) | 0.530 (0.444–0.615) | < .001 |
+| DISPAIR-FRS 2025 (published) | 0.536 (0.447–0.620) | < .001 |
+
+The refits use the predictors of each score, alone (rD-FRS, rDISPAIR-FRS: unpenalized logistic regressions, maximum
+likelihood) or with the five radiomic features (5-rad + D-FRS, 5-rad + DISPAIR-FRS: elastic nets tuned as the final model).
+In rD-FRS, the odds ratio per mm was 0.95 (95% CI 0.75–1.20) for the duct diameter and 1.01 (0.96–1.06) for neck thickness
+([`results/clinical_comparison/clinical_refit_coefficients.csv`](results/clinical_comparison/clinical_refit_coefficients.csv)).
+
+The DeLong tests compare predictions in the study cohort, on which 5-rad and the refits were fitted. Supplementary Figure 3 gives the
+.632+ AUC of every model over the same 2,000 bootstrap samples, in which every fitted model, 5-rad included, is refitted in
+bag (elastic nets: one Optuna run per refit; logistic regressions: maximum likelihood):
+
+| Model | .632+ AUC (95% CI) |
+|---|---|
+| 5-rad | 0.760 (0.668–0.815) |
+| 5-rad + D-FRS | 0.743 (0.615–0.809) |
+| 5-rad + DISPAIR-FRS | 0.720 (0.575–0.806) |
+| rD-FRS (refitted) | 0.504 (0.485–0.553) |
+| rDISPAIR-FRS (refitted) | 0.508 (0.500–0.574) |
+| D-FRS (published) | 0.528 (0.500–0.581) |
+| DISPAIR-FRS 2025 (published) | 0.532 (0.500–0.589) |
+
+5-rad is at 0.760 here and at 0.761 in section 9 because section 9 keeps the best of five Optuna runs in every sample.
+
+In this cohort, the published preoperative scores discriminated poorly, and adding their predictors to 5-rad did not improve
+discrimination.
+
+![Supplementary Figure 3](results/figures/Supplementary_Figure_3_Model_Validation.png)
+
+*Supplementary Figure 3. A, bootstrap .632+ AUC (bars, with 95% CI) and study-cohort AUC (circles). B–F, study-cohort and
+.632+-weighted ROC curves of each fitted model.*
+
+### 11. Risk groups: rule-out and rule-in thresholds
+
+![Figure 5](results/figures/Figure_5_Risk_Group_Heatmap.png)
+
+*Figure 5. Patients ordered by 5-rad probability: risk group, observed outcome and z-scores of the five features.*
+
+The thresholds maximize the Matthews correlation coefficient (MCC) under a constraint:
+
+- rule-out: highest MCC with sensitivity ≥ 90%;
+- rule-in: highest MCC with specificity ≥ 90%.
+
+They were chosen on a grid of step 0.0005, on the out-of-bag predictions pooled over the 2,000 bootstrap refits of section 9.
+In that pool, every patient is scored only by models fitted without that patient. Result: 0.0985 and 0.4015. Applied to the
+final model, they give the three groups of the main results (Supplementary Table 4).
+
+Thresholds picked on the predictions of the patients used to fit the model inherit its optimism; pooled out-of-bag
+predictions approximate predictions for new patients.
+
+Nested bootstrap validation ([`analysis/10_nested_thresholds.py`](analysis/10_nested_thresholds.py)). In each of the 2,000
+bootstrap samples, ComBat and the elastic net are refitted in bag with the hyperparameters tuned in that sample (section 9),
+and the rule is redone on the in-bag patients:
+
+1. 500 inner bootstrap refits of the elastic net;
+2. their pooled out-of-bag predictions;
+3. the constrained MCC.
+
+Model and thresholds are then applied unchanged to the patients left out of the sample. Median (95% interval) over the
+samples (Supplementary Table 4):
+
+| Left-out patients | Low risk | Intermediate risk | High risk |
+|---|---|---|---|
+| Threshold re-chosen in each sample | 0.086 (0.051–0.126) | | 0.443 (0.324–0.863) |
+| Share of the patients | 29.3% (15.9–45.1) | 59.6% (40.6–78.1) | 11.2% (1.1–22.5) |
+| CR-POPF rate in the group | 3.1% (0.0–13.7) | 23.1% (15.0–31.4) | 47.1% (14.3–100.0) |
+| Share of all CR-POPF | 5.0% (0.0–26.3) | 68.4% (40.0–95.2) | 25.0% (0.0–50.0) |
+
+These groups can frame prospective studies of drain management or surveillance. They should not be used to decide on
+drainage or early drain removal.
+
+## Data
+
+The analyses use tables derived from the preoperative CT examinations (radiomic features, scanner metadata) and from the
+institutional clinical database (outcome, clinical variables). The clinical tables are not public, because of institutional
+data-protection constraints; their format is given here to document the code. No images are included.
+
+The scripts read all the files from `data/` and check them against `data/SHA256SUMS` at every load. One row per patient. The row
+order is the order of the analysis: it defines the cross-validation folds and bootstrap samples.
+
+| File | Public | Content |
+|---|---|---|
+| `cohort.csv` | no | `patient_id`, `cr_popf` (0/1), `popf_grade` (NO, BL = biochemical leak, B, C), `combat_batch` (reconstruction-protocol batch) |
+| `clinical.csv` | no | clinical variables below |
+| `scanners.csv` | yes | manufacturer, model, kVp, exposure time (ms), tube current (mA), slice thickness and pixel spacing (mm) |
+| `radiomics.csv` | yes | the 758 analyzed features (PyRadiomics names: image type, feature class, feature) |
+| `excluded_image_types.csv` | yes | the 558 features of the six excluded image types (section 4) |
+| `flow.json` | yes | counts of the flow chart (Figure 1) |
+
+`clinical.csv` holds 0/1 flags unless a unit is given.
+
+- Patient: `age` (years), `bmi` (kg/m²), `male`, `diabetes`, `alcohol`, `tobacco`, `asa3` (ASA ≥ 3).
+- Lesion: `lesion_size` (mm); `lesion_head`, `lesion_body`, `lesion_tail`, `lesion_isthmus` (location); `pathology` (category).
+- Measurements: `neck_thickness` (mm, CT, at the transection plane, neck only); `mpd` (main pancreatic duct diameter, mm, CT at the isthmus, section 10); `mpd_source` (source of `mpd`: CT; CT, not resolved, coded 1 mm; operative report).
+- Operation: `mis` (minimally invasive approach), `op_time` (min), `blood_loss` (mL), `transfusion`, `soft` (soft pancreas), `stapler` (stapled transection), `wirsung_suture` (selective duct suture), `drain` (operative drain), `spleen_preserved`, `vessels_preserved` (splenic vessels), `somatostatin`.
+- Postoperative: `mortality`, `clavien3` (Clavien–Dindo ≥ III), `any_popf` (biochemical leak or grade B/C), `popf_collection` (fistula-related collection), `antibiotics`, `collection_drained`, `drain_bedside`, `drain_radiological`, `drain_endoscopic`, `drain_surgical` (reoperation or surgical drainage), `prolonged_drainage` (> 3 weeks).
+
+Data protection:
+
+- The outcome and the clinical variables of each patient are not shared; the results give them only as group counts and statistics.
+- Patients carry random identifiers (P001–P251). The key to the hospital records stays with the investigators, outside this repository.
+- No names, hospital identifiers or dates are included.
+- CT images and segmentation masks are not shared.
+
+## Reproduce
+
+```sh
+pip install -r requirements.txt   # Python 3.12; exact versions: requirements-lock.txt
+./run_all.sh                       # WORKERS=12 BOOTSTRAPS=2000 by default
+```
+
+The scripts need `data/cohort.csv` and `data/clinical.csv`, which are not public, and stop with a message without them. All seeds are
+fixed. The longest steps are the bootstrap validation (06, about 3.5 hours with 13 workers) and the nested
+cross-validation (09); 07 and 08 take about 25 minutes each and 10 about 4 minutes.
+
+- The nested cross-validation is cached in `results/nested_cv/folds_10fold.json`, keyed to the checksums of `data/cohort.csv` and `data/radiomics.csv` and to the settings. `run_all.sh` resumes from this cache.
+- To recompute it, delete this file; delete it also after any change to the code.
+- Running `09_nested_cv.py` with non-default `--runs` or `--trials` also discards the cache.
+
+Rerunning the scripts on the complete `data/` reproduces `results/`: same code, same seeds. One difference: two ages recorded to
+the day are kept to one decimal in `clinical.csv`, while `results/` was computed with the exact ages; `08_clinical_comparison.py`
+gives the same study-cohort AUCs, and .632+ AUCs within 0.001.
+
+### Docker
+
+```sh
+docker build -t remnant-radiomics-popf .
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/results:/repo/results" remnant-radiomics-popf   # every analysis
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/results:/repo/results" remnant-radiomics-popf python3 analysis/05_final_model.py
+```
+
+The image pins the Python base image by digest and every Python package (`requirements-lock.txt`). The long resampling
+analyses can differ in the last digits from one platform to another. Figures fall back to DejaVu Sans when Arial is not
+installed.
+
+### Feature extraction
+
+Feature extraction needs the CT images, which are not shared:
+
+```sh
+python3 extraction/extract_features.py cases.csv features.csv   # cases.csv: patient_id, ct, mask (NIfTI paths)
+```
+
+It also needs PyRadiomics (commit 9b1e030), SimpleITK 2.4.0, PyYAML 6.0.2 and scikit-image 0.24.0 (local binary patterns).
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `data/` | radiomic features, scanner metadata and flow-chart counts; no clinical data |
+| `extraction/` | PyRadiomics settings, feature extraction and image-type checks (need CT images) |
+| `src/` | ComBat, prefilter, Stabl, elastic net, bootstrap, calibration, DeLong test, thresholds |
+| `analysis/` | one script per analysis, run in order by `run_all.sh` |
+| `results/` | tables, figures, `key_numbers.json` and the outputs of each analysis |
+| `Dockerfile`, `requirements-lock.txt` | analysis environment |
+| `LICENSE` | code license (MIT) |
+| `CITATION.cff` | citation metadata |
+
+| Script | Manuscript item |
+|---|---|
+| `01_table1.py` | Table 1 |
+| `02_scanner_table.py` | Supplementary Table 1 |
+| `02b_image_type_redundancy.py` | redundancy check of the six excluded image types (section 4) |
+| `03_feature_selection.py` | Stabl on all patients, number of features by inner cross-validation, the 5-rad signature; Supplementary Figures 1 and 2A |
+| `04_lasso_paths.py` | Supplementary Figure 2B |
+| `05_final_model.py` | final model, AUC and calibration in the study cohort; Table 2 |
+| `06_bootstrap_validation.py` | .632+ AUC, optimism-corrected slope, thresholds; Figures 3B and 5 |
+| `07_model_families.py` | Figure 3A |
+| `08_clinical_comparison.py` | D-FRS, DISPAIR-FRS, clinical-only refits (unpenalized logistic regressions) and radioclinical models; Figure 4, Supplementary Figure 3 |
+| `09_nested_cv.py` | nested cross-validation; Supplementary Figure 1D |
+| `10_nested_thresholds.py` | nested bootstrap validation of the thresholds; Supplementary Table 4 |
+| `11_figures.py` | Figures 1, 3, 4, 5 and Supplementary Figures 1–3 |
+| `12_tables.py` | Table 2, Supplementary Table 4, `results/key_numbers.json` |
+
+Figure 2 of the manuscript (segmentation examples on CT images) is not part of this repository.
+
+## Third-party code
+
+- `src/stabl_official.py`: subsample generator, decoy features and penalty grid copied from Stabl (https://github.com/gregbellan/Stabl, commit 1d07f85), Clear BSD License; the notice is in the file.
+- Dependencies, not bundled: PyRadiomics, neuroCombat, scikit-learn, Optuna, numba, XGBoost and LightGBM.
+- Segmentation used TotalSegmentator v2, which is not part of this repository.
+
+## Limitations
+
+- Single-center, retrospective study with 50 events; no external validation.
+- The nested estimate (0.745) is lower than the .632+ estimate (0.761); the number of features was chosen once, on all patients.
+- The head-isthmus region is delineated manually on an automatic mask, so the workflow is semi-automatic.
+- The duct could not be resolved on CT in 77 patients, coded 1 mm.
+- The DISPAIR-FRS was applied with neck transection assumed for all patients.
+- The thresholds are internal, and their intervals in left-out patients are wide.
+
+## License
+
+- Code: MIT License (`LICENSE`), except `src/stabl_official.py` (Clear BSD License, notice in the file).
+- Radiomic features, scanner metadata and results (`data/`, `results/`): from AP-HP patients, shared to document the published analyses. Any other use requires the agreement of the authors and of AP-HP.
+
+## Citation
+
+Article reference to be added on publication. Citation metadata of this repository: [`CITATION.cff`](CITATION.cff).

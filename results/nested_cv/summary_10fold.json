@@ -1,0 +1,41 @@
+{
+  "design": "stratified 10-fold x 10 repeats (seed 42)",
+  "stabl_runs": 50,
+  "patients": 251,
+  "events": 50,
+  "folds": 100,
+  "features_per_fold": 5,
+  "auc_mean": 0.7447462686567163,
+  "auc_mean_ci": [
+    0.6766865671641791,
+    0.8055310945273629
+  ],
+  "auc_sd": 0.03244496762000649,
+  "per_repeat": [
+    0.751044776119403,
+    0.7667661691542289,
+    0.7593034825870646,
+    0.6937313432835821,
+    0.7581094527363184,
+    0.6764179104477612,
+    0.7744278606965174,
+    0.7522388059701492,
+    0.7603980099502488,
+    0.7550248756218905
+  ],
+  "selection": {
+    "folds_selecting_feature": {
+      "wavelet-HH_firstorder_Median": 100,
+      "wavelet-HL_gldm_DependenceVariance": 99,
+      "log-sigma-5-0-mm-3D_firstorder_Kurtosis": 98,
+      "log-sigma-7-0-mm-3D_ngtdm_Busyness": 98,
+      "wavelet-LH_firstorder_Mean": 98,
+      "original_shape_Maximum2DDiameterColumn": 2,
+      "log-sigma-5-0-mm-3D_ngtdm_Busyness": 2,
+      "wavelet-LL_glszm_ZoneEntropy": 1,
+      "log-sigma-7-0-mm-3D_gldm_LargeDependenceHighGrayLevelEmphasis": 1,
+      "wavelet-HL_glcm_MCC": 1
+    },
+    "folds_with_whole_signature": 94
+  }
+}

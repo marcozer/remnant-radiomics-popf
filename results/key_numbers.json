@@ -1,0 +1,362 @@
+{
+  "cohort": {
+    "patients": 251,
+    "cr_popf": 50,
+    "grade_b": 43,
+    "grade_c": 7
+  },
+  "head_isthmus_volume_ml": {
+    "median": 31.85625,
+    "q1": 26.095,
+    "q3": 40.8275
+  },
+  "features": {
+    "extracted": 1316,
+    "excluded_image_types": {
+      "Square": 93,
+      "Square root": 93,
+      "Logarithm": 93,
+      "Exponential": 93,
+      "Gradient magnitude": 93,
+      "Local binary patterns": 93
+    },
+    "after_technical_exclusion": 758,
+    "removed_low_variance": 252,
+    "removed_correlated": 422,
+    "candidates": 84,
+    "candidates_by_class": {
+      "firstorder": 29,
+      "shape": 6,
+      "glcm": 14,
+      "glrlm": 2,
+      "glszm": 18,
+      "gldm": 10,
+      "ngtdm": 5
+    },
+    "candidates_by_image_type": {
+      "Original": 9,
+      "LoG-filtered": 30,
+      "Wavelet-filtered": 45
+    },
+    "stabl_runs": 50,
+    "inner_cross_validated_auc_by_number_of_features": {
+      "3": 0.6541890547263681,
+      "4": 0.6838308457711444,
+      "5": 0.7170248756218905,
+      "6": 0.7015621890547263,
+      "7": 0.7123681592039801,
+      "8": 0.7115522388059701,
+      "9": 0.7034726368159203,
+      "10": 0.702407960199005
+    },
+    "signature": [
+      "log-sigma-5-0-mm-3D_firstorder_Kurtosis",
+      "log-sigma-7-0-mm-3D_ngtdm_Busyness",
+      "wavelet-LH_firstorder_Mean",
+      "wavelet-HL_gldm_DependenceVariance",
+      "wavelet-HH_firstorder_Median"
+    ]
+  },
+  "model": {
+    "name": "5-rad",
+    "C": 22.35343091020656,
+    "l1_ratio": 0.2099445441176418,
+    "auc": 0.7824875621890547,
+    "auc_ci": [
+      0.7179549722016293,
+      0.8447081609969948
+    ],
+    "optimism_corrected_auc": 0.7609300652465492,
+    "optimism_corrected_auc_ci": [
+      0.6779554246137929,
+      0.8158807351477905
+    ],
+    "calibration": {
+      "intercept": -1.8081113204255935e-16,
+      "slope": 1.002597022328786,
+      "optimism_corrected_slope": 0.8335120492101166,
+      "optimism_corrected_slope_ci": [
+        0.5557384578666743,
+        1.158592102959139
+      ]
+    }
+  },
+  "nested_cross_validation": {
+    "design": "stratified 10-fold x 10 repeats (seed 42)",
+    "features_per_fold": 5,
+    "auc_mean": 0.7447462686567163,
+    "auc_mean_ci": [
+      0.6766865671641791,
+      0.8055310945273629
+    ],
+    "folds_selecting_feature": {
+      "log-sigma-5-0-mm-3D_firstorder_Kurtosis": 98,
+      "log-sigma-7-0-mm-3D_ngtdm_Busyness": 98,
+      "wavelet-LH_firstorder_Mean": 98,
+      "wavelet-HL_gldm_DependenceVariance": 99,
+      "wavelet-HH_firstorder_Median": 100
+    },
+    "folds_with_whole_signature": 94,
+    "most_folds_selecting_another_feature": 2
+  },
+  "model_families_optimism_corrected_auc": {
+    "EN": [
+      0.7609300652465492,
+      0.6779554246137929,
+      0.8158807351477905
+    ],
+    "L2-LR": [
+      0.760105443799001,
+      0.6773623268382509,
+      0.815325582474033
+    ],
+    "SVM": [
+      0.6907746124719519,
+      0.5103186661760702,
+      0.8081162578678519
+    ],
+    "RF": [
+      0.7242973608544552,
+      0.5817120430630734,
+      0.8294895817507115
+    ],
+    "XGB": [
+      0.7096241732377491,
+      0.5489079843889239,
+      0.8203820367314258
+    ],
+    "LGBM": [
+      0.7063264019884824,
+      0.556157170046224,
+      0.8314253693822357
+    ]
+  },
+  "clinical_comparison": {
+    "5-rad": {
+      "auc": [
+        0.7824875621890547,
+        0.7179549722016293,
+        0.8447081609969948
+      ],
+      "delong_p_vs_signature_model": null,
+      "optimism_corrected_auc": [
+        0.7596209562888124,
+        0.667754603852469,
+        0.815290010239989
+      ]
+    },
+    "5-rad + D-FRS": {
+      "auc": [
+        0.7794029850746269,
+        0.7132589820165384,
+        0.8426904379946524
+      ],
+      "delong_p_vs_signature_model": 0.515123130531508,
+      "optimism_corrected_auc": [
+        0.7433092123454337,
+        0.6149030753498509,
+        0.8093089407023826
+      ]
+    },
+    "5-rad + DISPAIR-FRS": {
+      "auc": [
+        0.7851741293532337,
+        0.7166192486427885,
+        0.8470857647901421
+      ],
+      "delong_p_vs_signature_model": 0.808076280731014,
+      "optimism_corrected_auc": [
+        0.7195434164515983,
+        0.5750482101920511,
+        0.8055312280986373
+      ]
+    },
+    "D-FRS (published)": {
+      "auc": [
+        0.5301492537313434,
+        0.44424992789132756,
+        0.6151156735960035
+      ],
+      "delong_p_vs_signature_model": 2.5808101848487253e-06,
+      "optimism_corrected_auc": [
+        0.5284945713920756,
+        0.5,
+        0.5805834113320003
+      ]
+    },
+    "DISPAIR-FRS (published)": {
+      "auc": [
+        0.5358208955223881,
+        0.44700857632933105,
+        0.6202308172575856
+      ],
+      "delong_p_vs_signature_model": 4.08980438195379e-06,
+      "optimism_corrected_auc": [
+        0.5321792447731216,
+        0.5,
+        0.5888191251086451
+      ]
+    },
+    "rD-FRS": {
+      "auc": [
+        0.4964179104477612,
+        0.40945083757882966,
+        0.5852274123416624
+      ],
+      "delong_p_vs_signature_model": 1.1003622768075806e-07,
+      "optimism_corrected_auc": [
+        0.5038038849347588,
+        0.484582447761194,
+        0.5531471830714264
+      ]
+    },
+    "rDISPAIR-FRS": {
+      "auc": [
+        0.5754228855721393,
+        0.49079974948454336,
+        0.6607844201163916
+      ],
+      "delong_p_vs_signature_model": 8.457593260083871e-05,
+      "optimism_corrected_auc": [
+        0.5077994316164791,
+        0.5,
+        0.5736684332626255
+      ]
+    }
+  },
+  "risk_groups": {
+    "thresholds": {
+      "Rule-out": 0.0985,
+      "Rule-in": 0.4015
+    },
+    "study_cohort": [
+      {
+        "group": "Low",
+        "n": 83,
+        "events": 1
+      },
+      {
+        "group": "Intermediate",
+        "n": 134,
+        "events": 32
+      },
+      {
+        "group": "High",
+        "n": 34,
+        "events": 17
+      }
+    ],
+    "left_out_patients": {
+      "samples": 2000,
+      "rechosen_thresholds": {
+        "Rule-out": {
+          "median": 0.086,
+          "ci": [
+            0.0509875,
+            0.12551249999999994
+          ],
+          "mean": 0.08692425,
+          "samples": 2000
+        },
+        "Rule-in": {
+          "median": 0.443,
+          "ci": [
+            0.324,
+            0.8625125
+          ],
+          "mean": 0.49867100000000003,
+          "samples": 2000
+        }
+      },
+      "left_out_groups": {
+        "low": {
+          "share": {
+            "median": 0.29292929292929293,
+            "ci": [
+              0.15907403240324033,
+              0.45057603686635933
+            ],
+            "mean": 0.2958601484489138,
+            "samples": 2000
+          },
+          "rate": {
+            "median": 0.03125,
+            "ci": [
+              0.0,
+              0.13725490196078433
+            ],
+            "mean": 0.03535795256529706,
+            "samples": 1998
+          },
+          "share_of_cr_popf": {
+            "median": 0.05,
+            "ci": [
+              0.0,
+              0.2632456140350872
+            ],
+            "mean": 0.060052283134933895,
+            "samples": 2000
+          }
+        },
+        "intermediate": {
+          "share": {
+            "median": 0.5957446808510638,
+            "ci": [
+              0.40622033227848103,
+              0.7812839673913041
+            ],
+            "mean": 0.5942775585666858,
+            "samples": 2000
+          },
+          "rate": {
+            "median": 0.23076923076923078,
+            "ci": [
+              0.15,
+              0.3137394957983192
+            ],
+            "mean": 0.230131448056918,
+            "samples": 2000
+          },
+          "share_of_cr_popf": {
+            "median": 0.6842105263157895,
+            "ci": [
+              0.4,
+              0.9523809523809523
+            ],
+            "mean": 0.6882231287461698,
+            "samples": 2000
+          }
+        },
+        "high": {
+          "share": {
+            "median": 0.11235955056179775,
+            "ci": [
+              0.010869565217391304,
+              0.22474628488582804
+            ],
+            "mean": 0.10986229298440044,
+            "samples": 2000
+          },
+          "rate": {
+            "median": 0.47058823529411764,
+            "ci": [
+              0.14285714285714285,
+              1.0
+            ],
+            "mean": 0.4865968121466463,
+            "samples": 1977
+          },
+          "share_of_cr_popf": {
+            "median": 0.25,
+            "ci": [
+              0.0,
+              0.5
+            ],
+            "mean": 0.2517245881188964,
+            "samples": 2000
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
+.DS_Store
+# Patient-level clinical data: never published
+data/cohort.csv
+data/clinical.csv
