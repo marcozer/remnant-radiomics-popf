@@ -14,9 +14,9 @@ cross-validation). The full description of every step is in [PIPELINE.md](PIPELI
 ## Main results
 
 In 251 patients with 50 CR-POPF (19.9%), the AUC of 5-rad was 0.782 in the study cohort, 0.761 after optimism correction
-(bootstrap .632+, 95% CI 0.678–0.816) and 0.745 in strict nested cross-validation (95% CI 0.677–0.806), in which the five
-features were selected again in every training fold. The AUCs of the published D-FRS and DISPAIR-FRS were 0.530 and 0.536.
-All results are in [PIPELINE.md](PIPELINE.md#main-results).
+(bootstrap .632+, 95% CI 0.678–0.816) and 0.745 in strict nested cross-validation (95% CI 0.677–0.806; feature selection
+repeated in every training fold, five features per fold). The AUCs of the published D-FRS and DISPAIR-FRS were 0.530 and
+0.536. All results are in [PIPELINE.md](PIPELINE.md#main-results).
 
 ## Repository
 
