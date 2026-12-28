@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
+.DS_Store
+# Patient-level clinical data: never published
+data/cohort.csv
+data/clinical.csv
+# Outputs that carry the outcome of each patient (folds stratified by outcome; Figure 5 shows it): never published
+results/nested_cv/folds_10fold.json
+results/nested_cv/folds_10fold.sha256
+results/figures/Figure_5_Risk_Group_Heatmap.*
